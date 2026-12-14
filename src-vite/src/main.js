@@ -148,6 +148,10 @@ if (isMainWindow) {
   listen('settings-smartPhotosRoot-changed', (event) => {
     config.settings.smartPhotosRoot = typeof event.payload === 'string' ? event.payload : ''
   })
+  // RP-CUSTOM: keep the Create GIF settings in sync from the Settings window
+  listen('settings-gif-changed', (event) => {
+    if (event.payload && typeof event.payload === 'object') Object.assign(config.settings.gif, event.payload)
+  })
   listen('settings-showToolTip-changed', (event) => {
     config.setShowToolTip(event.payload)
   })

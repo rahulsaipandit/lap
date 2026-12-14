@@ -846,7 +846,7 @@ import { getAlbum, getAllAlbums, recountAlbum, getQueryCountAndSum, getQueryTime
          updateFileInfo, refreshFileInfo, changeVideoThumbnail, getSupportedFormatExtensions, importFiles, importUrl, importFileBytes, getDragPayload, importClipboard, addFileToDb, checkFileExists, checkFileAccessibility, isCloudOnlyFile, cancelIndexing as cancelIndexingApi, selectFolder, getFacesForFile, listenFaceIndexProgress,
          openFilesWithApp, getAppConfig, getIndexRecoveryInfo, clearIndexRecoveryInfo, setLastSelectedItemIndex,
          dedupDelete, getQueryFilePosition, getFolderSearchExcluded,
-         listCollections, createCollection, addFilesToCollection, removeFilesFromCollection, getFileCollections, getCollectionCountAndSum, getCollectionFiles, getCollectionGroupedQueryRows, getCollectionGroupFileIds, getCollectionQueryFileIds, fetchFolder, isDirectoryAccessible, checkAlbumAccessibility, addTagToFile, saveXmpMetadata } from '@/common/api';
+         listCollections, createCollection, addFilesToCollection, removeFilesFromCollection, getFileCollections, getCollectionCountAndSum, getCollectionFiles, getCollectionGroupedQueryRows, getCollectionGroupFileIds, getCollectionQueryFileIds, fetchFolder, isDirectoryAccessible, checkAlbumAccessibility, addTagToFile, saveXmpMetadata, createGifFromImages /* RP-CUSTOM: Create GIF */ } from '@/common/api';
 import { config, libConfig } from '@/common/config';
 import { createThumbnailScheduler } from '@/common/thumbnailScheduler';
 import {
@@ -4957,6 +4957,7 @@ function handleItemAction(payload: { action: string, index: number }) {
       });
     },
     'create-montage': () => void openMontage(),
+    'create-gif': () => void createGifFromSelection(), // RP-CUSTOM: Create GIF menu action
     'copy': () => void clickCopyImages(fileList.value[selectedItemIndex.value]),
     'rename': clickRename,
     'move-within-library': () => showMoveTo.value = true,
@@ -7851,6 +7852,43 @@ async function getActionableSelectedItemsForAction() {
     return null;
   }
   return getActionableSelectedItems();
+}
+
+// RP-CUSTOM: Create GIF from the selected images. Writes a new .gif beside the first image
+// (list order); the images themselves are never changed.
+let creatingGif = false;
+async function createGifFromSelection() {
+  if (creatingGif) return;
+  const items = await getActionableSelectedItemsForAction();
+  const paths = (items || [])
+    .filter(item => item.file_type === 1 || item.file_type === 3)
+    .map(item => item.file_path)
+    .filter(Boolean);
+  if (paths.length < 2) {
+    toast.info(t('menu.file.create_gif_need_two'));
+    return;
+  }
+  creatingGif = true;
+  toast.info(t('menu.file.create_gif_working', { count: paths.length }));
+  try {
+    // Coerce here: a cleared number box leaves '' / NaN, and JSON can't carry NaN (it becomes
+    // null, which the backend would reject as a bad argument). Defaults mirror GifOptions::default().
+    const g: any = config.settings.gif ?? {};
+    const secs = Number(g.frameSeconds);
+    const gifOptions = {
+      frameSeconds: Number.isFinite(secs) && secs > 0 ? secs : 0.5,
+      loopForever: g.loopForever !== false,
+      maxSide: Math.max(0, Math.round(Number(g.maxSide)) || 0),
+      padColor: g.padColor === 'white' ? 'white' : 'black',
+    };
+    const gifPath = await createGifFromImages(paths, gifOptions);
+    const gifName = String(gifPath).split(/[\\/]/).pop();
+    toast.success(t('menu.file.create_gif_success', { name: gifName }));
+  } catch (error) {
+    toast.error(`${t('menu.file.create_gif_failed')}: ${error}`);
+  } finally {
+    creatingGif = false;
+  }
 }
 
 async function getSelectedItemsForClipboard(showError = true) {

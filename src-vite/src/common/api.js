@@ -1539,6 +1539,12 @@ export async function checkInSmartPhotos(paths, root) {
   }
 }
 
+// RP-CUSTOM: Create GIF from selected images (fork-only); resolves to the new GIF's full path.
+// options = config.settings.gif ({ frameSeconds, loopForever, maxSide, padColor }); the backend clamps them.
+export async function createGifFromImages(paths, options) {
+  return invoke('create_gif_from_images', { paths, options });
+}
+
 // set file rotate
 export async function setFileRotate(fileId, fileRotate) {
   try {

@@ -1,10 +1,8 @@
 # Getting Started with Lap (this fork)
 
-A practical guide to running, building and managing data for this fork of
-[julyx10/lap](https://github.com/julyx10/lap). Commands are for Windows PowerShell.
+Guide to run this fork of [julyx10/lap](https://github.com/julyx10/lap).
 
 **On this page**
-
 1. [Local developer build](#1-local-developer-build)
 2. [Production build](#2-production-build)
 3. [Using the app and managing data](#3-using-the-app-and-managing-data)
@@ -12,7 +10,6 @@ A practical guide to running, building and managing data for this fork of
 ---
 
 ## 1. Local developer build
-
 Use this while changing code. Nothing here creates an installer, so it is the fast path.
 
 ### 1.1 Run in dev mode
@@ -33,26 +30,37 @@ The first Rust compile takes about 10 minutes; later runs are incremental.
 - If the app is missing AI models or FFmpeg, run `.\scripts\download_models.ps1` and
   `.\scripts\download_ffmpeg_sidecar.ps1`.
 
-**Rust changes not showing up?** The desktop shortcut only starts Vite and runs the existing
-`src-tauri\target\debug\Lap.exe`, so frontend changes load live but new Rust commands need a rebuild.
-Close Lap (Windows locks the exe while it runs), then run `cargo build` in `src-tauri`.
+**Changes not showing up?** A plain `cargo build` uses the `custom-protocol` default feature
+(`src-tauri\Cargo.toml`), so `Lap.exe` loads the frontend **embedded at compile time** from
+`src-vite\dist`, not from the Vite server. After any frontend change, rebuild both, in this order,
+with Lap closed (Windows locks the exe while it runs):
+
+```powershell
+cd d:\Github\lap\src-vite;  pnpm build     # refresh src-vite\dist
+cd d:\Github\lap\src-tauri; cargo build    # embed it into target\debug\Lap.exe
+```
+
+Only `cargo tauri dev` loads the UI live from Vite (verified 2026-11-26: Vite served new code
+while the `cargo build` exe still showed the old UI).
+
 
 ### 1.2 Desktop shortcut: "Lap (dev)"
 
-The debug `Lap.exe` (`src-tauri\target\debug\Lap.exe`) loads its UI from the Vite dev server,
-so it cannot be started on its own. The **Lap (dev)** shortcut runs a launcher
+The **Lap (dev)** shortcut runs a launcher
 (`%LOCALAPPDATA%\lap-dev-launcher\launch.ps1`) that:
 
 1. Starts Vite if nothing is listening on port 3580 (it checks both IPv4 and IPv6).
-2. Starts `Lap.exe`.
+2. Starts the debug `Lap.exe` (`src-tauri\target\debug\Lap.exe`). A `cargo build` exe shows the
+   frontend embedded from `src-vite\dist`, not the Vite server (see the note above).
 3. Stops the Vite server it started when you close the app.
 
 Errors show in a message box, and the launcher writes `launch.log`, `vite.out.log` and
 `vite.err.log` next to the script.
 
-- `Lap.exe` is a snapshot of the last Rust build. After changing Rust code, rebuild with
-  `cargo tauri dev` or `cargo build`. Frontend changes appear through the dev server.
+- `Lap.exe` is a snapshot of the last build, Rust and frontend. After changing either, run
+  `pnpm build` (in `src-vite`) then `cargo build` (in `src-tauri`), or use `cargo tauri dev`.
 - Don't run two copies of the app at once. They share one SQLite database.
+
 
 ### 1.3 Test a release build locally without making an installer
 
@@ -60,7 +68,13 @@ Sometimes you need the real release exe (embedded frontend, release optimization
 an installer. Skip the bundling step:
 
 ```powershell
+$env:Path += ";$env:USERPROFILE\.cargo\bin"
+cd d:\Github\lap\src-tauri
+cargo tauri build --no-bundle
 ```
+
+This builds the frontend, compiles in release mode and writes `src-tauri\target\release\Lap.exe`
+without creating an installer.
 
 Then close the running app and copy the new exe over the installed one. Models and FFmpeg
 are already in the install folder, so only the exe changes. First find where Lap is installed
@@ -81,10 +95,9 @@ Then copy the exe there (the default per-user NSIS location is `%LOCALAPPDATA%\L
 Copy-Item src-tauri\target\release\Lap.exe "<your install folder>\" -Force
 ```
 
-**Why `--no-bundle`:** the slow part of `cargo tauri build` is not compiling, it is the
-bundling step (`makensis`). See [section 2.2](#22-why-the-installer-step-is-slow). `--no-bundle`
-skips it entirely, so a code-only change costs one release compile instead of a compile plus
-several minutes of compression.
+**Why `--no-bundle`:** See [section 2.2](#22-why-the-installer-step-is-slow). `--no-bundle`
+skips the bundling step (`makensis`) entirely, so a code-only change costs one release compile
+instead of a compile plus several minutes of compression.
 
 Rebuild the installer only when the bundled resources (`models`, `ffmpeg`) or the installer
 config changed.

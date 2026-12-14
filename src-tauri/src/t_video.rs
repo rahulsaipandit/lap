@@ -186,7 +186,8 @@ fn sidecar_command(sidecar_name: &str, fallback: &str) -> tokio::process::Comman
 fn ffprobe_command() -> tokio::process::Command {
     sidecar_command(ffprobe_sidecar_name(), "ffprobe")
 }
-fn ffmpeg_command() -> tokio::process::Command {
+// RP-CUSTOM: pub(crate) so t_gif.rs can reuse the bundled FFmpeg sidecar lookup.
+pub(crate) fn ffmpeg_command() -> tokio::process::Command {
     sidecar_command(ffmpeg_sidecar_name(), "ffmpeg")
 }
 

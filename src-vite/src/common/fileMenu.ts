@@ -29,6 +29,7 @@ import {
   IconSplitOn4,
   IconSparkles,
   IconCollage,
+  IconVideoPlay, // RP-CUSTOM: icon for the Create GIF menu item
 } from '@/common/icons';
 
 import { isPreviewOnlyDocument } from '@/common/utils';
@@ -147,6 +148,13 @@ export const useFileMenuItems = (
         // skips videos, so a video-only selection would just toast "not enough photos"; disable it.
         disabled: unavailable || options?.selectionHasCloudOnly?.value || selectionCount < 2 || kind === 'video',
         action: createAction('create-montage'),
+      },
+      // RP-CUSTOM: Create GIF from the selected images (needs 2+ images, no videos/mixed)
+      {
+        label: String(localeMsg.value.menu.file.create_gif || 'Create GIF...'),
+        icon: markRaw(IconVideoPlay),
+        disabled: unavailable || options?.selectionHasCloudOnly?.value || selectionCount < 2 || kind !== 'image',
+        action: createAction('create-gif'),
       },
       { label: '-', action: null },
       {

@@ -226,6 +226,14 @@ export const useConfigStore = defineStore('configStore', {
         apiBaseUrl: 'http://127.0.0.1:8712', // promptfix_service base URL (must be started manually)
       },
       importXmpSidecars: true,
+
+      // RP-CUSTOM: Create GIF settings (Settings > Advanced > GIF). Defaults = the original behaviour.
+      gif: {
+        frameSeconds: 0.5,        // seconds each image is shown (0.1 - 10)
+        loopForever: true,        // true: repeat forever, false: play once
+        maxSide: 0,               // longest side in px; 0 = keep the first image's original size
+        padColor: 'black',        // 'black' | 'white', fills around images that don't fit the canvas
+      },
     },
   }),
 

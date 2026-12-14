@@ -1421,7 +1421,9 @@ pub fn import_file(source_path: &str, dest_folder: &str) -> Option<String> {
 
 pub(crate) fn copy_import_file_to(source: &Path, destination: &Path) -> std::io::Result<()> {
     let mut input = open_local_content(source)?;
-    let permissions = input.metadata()?.permissions();
+    // RP-CUSTOM: read metadata once, before reserving the destination, so a failure here can't leave an empty file.
+    let source_meta = input.metadata()?;
+    let permissions = source_meta.permissions();
     // Reserve the destination atomically so concurrent imports cannot overwrite it.
     let mut output = fs::OpenOptions::new().write(true).create_new(true).open(destination)?;
     let result = std::io::copy(&mut input, &mut output)
@@ -1429,8 +1431,22 @@ pub(crate) fn copy_import_file_to(source: &Path, destination: &Path) -> std::io:
     if result.is_err() {
         drop(output);
         let _ = fs::remove_file(destination);
+        return result;
     }
-    result
+    // RP-CUSTOM: keep the source's modified/created/accessed times so imports don't look new.
+    let mut times = fs::FileTimes::new();
+    if let Ok(modified) = source_meta.modified() { times = times.set_modified(modified); }
+    if let Ok(accessed) = source_meta.accessed() { times = times.set_accessed(accessed); }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileTimesExt;
+        if let Ok(created) = source_meta.created() { times = times.set_created(created); }
+    }
+    // Best effort: a filesystem that rejects timestamps must not fail the import.
+    if let Err(error) = output.set_times(times) {
+        eprintln!("Could not preserve timestamps for {}: {}", destination.display(), error);
+    }
+    Ok(())
 }
 
 // Compare in fixed-size chunks; unreadable files must never be treated as duplicates.
@@ -5264,6 +5280,22 @@ mod import_file_concurrency_tests {
             Path::new("Trip").join("Day 1")
         );
         assert!(import_structure_folder(&source, root_name, Path::new("other/photo.jpg")).is_err());
+    }
+
+    // RP-CUSTOM: covers the import timestamp preservation.
+    #[test]
+    fn import_copy_preserves_modified_time() {
+        let root = std::env::temp_dir().join(format!("lap-import-time-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&root).unwrap();
+        let source = root.join("a.jpg");
+        let target = root.join("b.jpg");
+        fs::write(&source, b"data").unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400 * 400);
+        fs::OpenOptions::new().write(true).open(&source).unwrap()
+            .set_times(fs::FileTimes::new().set_modified(old)).unwrap();
+        crate::t_utils::copy_import_file_to(&source, &target).unwrap();
+        assert_eq!(fs::metadata(&target).unwrap().modified().unwrap(), old);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

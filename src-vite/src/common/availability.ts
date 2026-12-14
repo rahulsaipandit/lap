@@ -57,10 +57,10 @@ export function resetLibraryAccessibility() {
   resetFileAccessibility();
 }
 
-// RP-CUSTOM: 'send-to-smart-photos' added to the original/local-content action sets below.
+// RP-CUSTOM: 'send-to-smart-photos' and 'create-gif' added to the original/local-content action sets below.
 const originalActions = new Set([
   'edit', 'print', 'rename', 'move-within-library', 'move-to-folder',
-  'save-xmp', 'send-to-smart-photos', 'copy-to-folder', 'trash', 'reveal', 'refresh-file-info', 'set-desktop-wallpaper', 'create-montage',
+  'save-xmp', 'send-to-smart-photos', 'copy-to-folder', 'trash', 'reveal', 'refresh-file-info', 'set-desktop-wallpaper', 'create-montage', 'create-gif',
 ]);
 export function requiresOriginalAction(action: string): boolean {
   return originalActions.has(action) || action.startsWith('open-external-app');
@@ -68,7 +68,7 @@ export function requiresOriginalAction(action: string): boolean {
 
 const localContentActions = new Set([
   'open', 'edit', 'print', 'copy-to-folder', 'save-xmp', 'send-to-smart-photos',
-  'set-desktop-wallpaper', 'create-montage', 'compare-selected-images',
+  'set-desktop-wallpaper', 'create-montage', 'create-gif', 'compare-selected-images',
 ]);
 
 export function requiresLocalContent(action: string): boolean {

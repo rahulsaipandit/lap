@@ -500,6 +500,64 @@
             </div>
           </section>
 
+          <!-- RP-CUSTOM: Create GIF settings (used by right-click > Create GIF...) -->
+          <section class="rounded-box p-2 space-y-2 bg-base-300/30 border border-base-content/5 shadow-sm" aria-labelledby="gif-settings">
+            <div class="flex items-center justify-between">
+              <h2 id="gif-settings" class="font-bold uppercase text-[10px] tracking-widest text-base-content/30">{{ $t('settings.advanced.gif.section') }}</h2>
+              <button class="btn btn-xs btn-ghost text-base-content/50 hover:text-base-content" @click="resetGifSettings">{{ $t('settings.advanced.gif.reset') }}</button>
+            </div>
+
+            <!-- time each image is shown -->
+            <div class="flex items-center justify-between gap-4 px-1 rounded-box hover:bg-base-100/10 transition-colors duration-200">
+              <div class="min-w-0 flex flex-col gap-0.5 text-sm leading-5">
+                <div>{{ $t('settings.advanced.gif.frame_seconds') }}</div>
+                <div class="text-xs text-base-content/30">{{ $t('settings.advanced.gif.frame_seconds_hint') }}</div>
+              </div>
+              <div class="shrink-0 flex items-center gap-2">
+                <input
+                  type="number" min="0.1" max="10" step="0.1"
+                  class="input input-bordered input-sm w-24 text-right"
+                  v-model.number="config.settings.gif.frameSeconds"
+                  @change="normalizeGifSettings"
+                />
+                <span class="text-xs text-base-content/50">{{ $t('settings.advanced.gif.seconds_unit') }}</span>
+              </div>
+            </div>
+
+            <!-- loop -->
+            <label class="flex items-start justify-between gap-4 px-1 rounded-box hover:bg-base-100/10 transition-colors duration-200">
+              <span class="min-w-0 flex flex-col gap-0.5 text-sm leading-5">
+                <span>{{ $t('settings.advanced.gif.loop_forever') }}</span>
+                <span class="text-xs text-base-content/30">{{ $t('settings.advanced.gif.loop_forever_hint') }}</span>
+              </span>
+              <input type="checkbox" class="toggle toggle-primary toggle-sm" v-model="config.settings.gif.loopForever" />
+            </label>
+
+            <!-- size -->
+            <label class="flex items-start justify-between gap-4 px-1 rounded-box hover:bg-base-100/10 transition-colors duration-200">
+              <span class="min-w-0 flex flex-col gap-0.5 text-sm leading-5">
+                <span>{{ $t('settings.advanced.gif.max_size') }}</span>
+                <span class="text-xs text-base-content/30">{{ $t('settings.advanced.gif.max_size_hint') }}</span>
+              </span>
+              <select v-model.number="config.settings.gif.maxSide" class="select select-bordered select-sm w-auto min-w-36 shrink-0">
+                <option :value="0">{{ $t('settings.advanced.gif.size_original') }}</option>
+                <option v-for="px in gifMaxSideOptions" :key="px" :value="px">{{ $t('settings.advanced.gif.size_px', { px }) }}</option>
+              </select>
+            </label>
+
+            <!-- padding colour -->
+            <label class="flex items-start justify-between gap-4 px-1 rounded-box hover:bg-base-100/10 transition-colors duration-200">
+              <span class="min-w-0 flex flex-col gap-0.5 text-sm leading-5">
+                <span>{{ $t('settings.advanced.gif.pad_color') }}</span>
+                <span class="text-xs text-base-content/30">{{ $t('settings.advanced.gif.pad_color_hint') }}</span>
+              </span>
+              <select v-model="config.settings.gif.padColor" class="select select-bordered select-sm w-auto min-w-36 shrink-0">
+                <option value="black">{{ $t('settings.advanced.gif.pad_black') }}</option>
+                <option value="white">{{ $t('settings.advanced.gif.pad_white') }}</option>
+              </select>
+            </label>
+          </section>
+
           <!-- thumbnail cache -->
           <div class="rounded-box p-2 space-y-2 bg-base-300/30 border border-base-content/5 shadow-sm">
             <div class="flex items-center gap-2 text-base-content/30">
@@ -1719,6 +1777,26 @@ watch(() => config.settings.smartPhotosRoot, (root) => {
 });
 watch(() => config.settings.tabIndex, (tab) => {
   if (tab === SETTINGS_TAB.ADVANCED) void refreshSmartPhotosStatus();
+});
+
+// RP-CUSTOM: Create GIF settings. Defaults here must match `gif` in configStore.js and
+// `GifOptions::default()` in t_gif.rs (the backend re-validates every value anyway).
+const GIF_DEFAULTS = { frameSeconds: 0.5, loopForever: true, maxSide: 0, padColor: 'black' };
+const gifMaxSideOptions = [3840, 1920, 1280, 800, 480];
+function normalizeGifSettings() {
+  const g = config.settings.gif;
+  // A cleared box is '' (Number('') is 0, which would silently become 0.1): treat it as "unset".
+  const blank = g.frameSeconds === '' || g.frameSeconds === null || g.frameSeconds === undefined;
+  const secs = Number(g.frameSeconds);
+  g.frameSeconds = !blank && Number.isFinite(secs)
+    ? Math.round(Math.min(10, Math.max(0.1, secs)) * 100) / 100
+    : GIF_DEFAULTS.frameSeconds;
+}
+function resetGifSettings() {
+  Object.assign(config.settings.gif, GIF_DEFAULTS);
+}
+watch(() => ({ ...config.settings.gif }), (gif) => {
+  void emit('settings-gif-changed', gif);
 });
 watch(() => config.settings.showToolTip, (newValue) => {
   emit('settings-showToolTip-changed', newValue);

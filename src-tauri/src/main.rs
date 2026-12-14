@@ -45,6 +45,7 @@ mod t_pasteboard;
 mod t_protocol;
 mod t_similar;
 mod t_smart_photos; // RP-CUSTOM: Send to Smart Photos
+mod t_gif; // RP-CUSTOM: Create GIF from selected images
 mod t_sqlite;
 mod t_storage;
 mod t_cache_storage;
@@ -376,6 +377,7 @@ async fn main() {
             t_smart_photos::smart_photos_preflight,
             t_smart_photos::send_to_smart_photos,
             t_smart_photos::check_in_smart_photos,
+            t_gif::create_gif_from_images, // RP-CUSTOM: Create GIF from selected images
             t_cmds::get_file_has_tags,
             // favorite
             t_cmds::get_favorite_folders,
